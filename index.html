@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus X - Telemetry Hub</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div class="app-container">
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+
+            <div class="logo-section">
+                <i data-lucide="radio" class="logo-icon"></i>
+                <div class="logo-text">
+                    <h2>Campus X</h2>
+                    <span>TELEMETRY HUB</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+
+                <a href="index.html" class="nav-item active">
+                    <i data-lucide="layout-dashboard"></i>
+                    <span>Dashboard</span>
+                </a>
+
+                <a href="insider-threat.html" class="nav-item">
+                    <i data-lucide="shield-alert"></i>
+                    <span>Insider Threat</span>
+                </a>
+
+                <a href="devices.html" class="nav-item">
+                    <i data-lucide="cpu"></i>
+                    <span>Devices</span>
+                </a>
+
+                <a href="alerts.html" class="nav-item">
+                    <i data-lucide="bell"></i>
+                    <span>Alerts</span>
+                    <span class="badge" id="alerts-badge">0</span>
+                </a>
+
+                <a href="control-panel.html" class="nav-item">
+                    <i data-lucide="sliders"></i>
+                    <span>Control Panel</span>
+                </a>
+
+                <a href="settings.html" class="nav-item">
+                    <i data-lucide="settings"></i>
+                    <span>Settings</span>
+                </a>
+
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="system-status-box">
+                    <small>SYSTEM STATUS</small>
+
+                    <div class="sys-row">
+                        <span>Backend</span>
+                        <strong class="green-text">● Connected</strong>
+                    </div>
+
+                    <div class="sys-row">
+                        <span>Data Source</span>
+                        <strong class="blue-text">● Simulation</strong>
+                    </div>
+
+                    <div class="sys-row">
+                        <span>AI Model</span>
+                        <strong class="green-text">● Active</strong>
+                    </div>
+
+                </div>
+            </div>
+
+        </aside>
+
+
+        <!-- Main Content -->
+        <main class="main-content">
+
+            <!-- Top Header -->
+            <header class="top-header">
+
+                <div class="header-left">
+
+                    <button id="mobile-menu-btn" class="mobile-toggle-btn">
+                        <i data-lucide="menu"></i>
+                    </button>
+
+                    <div class="lab-selector-wrapper">
+                        <i data-lucide="flask-conical"></i>
+
+                        <select id="lab-select-dropdown" class="lab-dropdown-select">
+                            <option value="lab1" selected>Lab 1 - Main Room</option>
+                            <option value="lab2">Lab 2 - Electronics Wing</option>
+                            <option value="lab3">Lab 3 - Chemistry Suite</option>
+                            <option value="lab4">Lab 4 - Cleanroom</option>
+                        </select>
+
+                        <i data-lucide="chevron-down" style="width: 12px; height: 12px; margin-left: 4px;"></i>
+                    </div>
+
+                </div>
+
+
+                <div class="header-right-group">
+
+                    <button class="icon-btn" id="theme-toggle" title="Toggle Theme">
+                        <i data-lucide="moon"></i>
+                    </button>
+
+                    <button class="icon-btn">
+                        <i data-lucide="bell"></i>
+                    </button>
+
+                    <div class="user-profile">
+                        <div class="user-info">
+                            <strong>CampusX Admin</strong>
+                            <small>System Administrator</small>
+                        </div>
+
+                        <div class="avatar">
+                            <i data-lucide="user"></i>
+                        </div>
+                    </div>
+
+                </div>
+
+            </header>
+
+
+            <!-- KPI Cards -->
+            <div class="kpi-grid-4">
+
+                <!-- Total Devices -->
+                <div class="kpi-card-v2">
+
+                    <div class="kpi-v2-header">
+                        <span>TOTAL DEVICES</span>
+                        <i data-lucide="cpu" class="kpi-icon blue"></i>
+                    </div>
+
+                    <div class="kpi-v2-body">
+                        <div class="val-number" id="total-devices">--</div>
+                    </div>
+
+                    <div class="kpi-v2-footer-text">
+                        Total Registered Nodes<br>
+                        <span>Simulated CampusX Devices</span>
+                    </div>
+
+                    <div class="kpi-pill-right blue-text">
+                        ● Simulation
+                    </div>
+
+                </div>
+
+
+                <!-- Total Labs -->
+                <div class="kpi-card-v2">
+
+                    <div class="kpi-v2-header">
+                        <span>TOTAL LABS</span>
+                        <i data-lucide="flask-conical" class="kpi-icon green"></i>
+                    </div>
+
+                    <div class="kpi-v2-body">
+                        <div class="val-number">4</div>
+                    </div>
+
+                    <div class="kpi-v2-footer-text">
+                        CampusX Lab Zones<br>
+                        <span>Prototype Configuration</span>
+                    </div>
+
+                    <div class="kpi-pill-right green-text">
+                        SIMULATED<br>ENVIRONMENT
+                    </div>
+
+                </div>
+
+
+                <!-- Detected Anomalies -->
+                <div class="kpi-card-v2">
+
+                    <div class="kpi-v2-header">
+                        <span>DETECTED ANOMALIES</span>
+                        <i data-lucide="triangle-alert" class="kpi-icon red"></i>
+                    </div>
+
+                    <div class="kpi-v2-body">
+                        <div class="val-number red-text" id="active-alerts">--</div>
+                    </div>
+
+                    <div class="kpi-v2-footer-text">
+                        AI-Flagged Records<br>
+                        <span>Across the simulated dataset</span>
+                    </div>
+
+                    <div class="kpi-pill-right red-text text-right">
+                        AI Model<br>Detection Results
+                    </div>
+
+                </div>
+
+
+                <!-- Average Temperature -->
+                <div class="kpi-card-v2">
+
+                    <div class="kpi-v2-header">
+                        <span>AVG TEMPERATURE</span>
+                        <i data-lucide="thermometer" class="kpi-icon purple"></i>
+                    </div>
+
+                    <div class="kpi-v2-body">
+                        <div class="val-number" id="avg-temperature">--°C</div>
+                    </div>
+
+                    <div class="kpi-v2-footer-text">
+                        Average Sensor Reading<br>
+                        <span>Simulated Sensor Data</span>
+                    </div>
+
+                    <div class="kpi-pill-right blue-text text-right">
+                        AI Monitoring<br>Enabled
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- Middle Section -->
+            <div class="dashboard-split-layout">
+
+
+                <!-- Left Panel -->
+                <div class="main-overview-panel">
+
+                    <div class="lab-overview-banner">
+
+                        <div class="banner-title-group">
+
+                            <i data-lucide="activity" class="banner-icon"></i>
+
+                            <div>
+                                <h2>
+                                    Lab 1 - Main Room Overview
+                                    <span class="primary-zone-tag">Primary Zone</span>
+                                </h2>
+
+                                <p class="sub-meta">
+                                    ● Simulated Telemetry Data • CampusX AI Monitoring
+                                </p>
+                            </div>
+
+                        </div>
+
+                        <span class="normal-band-badge">
+                            ● Simulation Mode
+                        </span>
+
+                    </div>
+
+
+                    <!-- Lab Metrics -->
+                    <div class="lab-metrics-3grid">
+
+                        <div class="sub-metric-card">
+
+                            <div class="sm-top">
+                                <span>AMBIENT THERMAL</span>
+                                <i data-lucide="thermometer"></i>
+                            </div>
+
+                            <div class="sm-value" id="lab-temperature">--°C</div>
+
+                            <span class="sm-sub">Simulated Temperature</span>
+
+                            <div class="sm-footer">
+                                <small>CampusX Sensor</small>
+                                <span class="blue-text">AI Monitored</span>
+                            </div>
+
+                        </div>
+
+
+                        <div class="sub-metric-card">
+
+                            <div class="sm-top">
+                                <span>HUMIDITY INDEX</span>
+                                <i data-lucide="droplet"></i>
+                            </div>
+
+                            <div class="sm-value">Simulation</div>
+
+                            <span class="sm-sub">Humidity Sensor Data</span>
+
+                            <div class="sm-footer">
+                                <small>CampusX Sensor</small>
+                                <span>Simulated</span>
+                            </div>
+
+                        </div>
+
+
+                        <div class="sub-metric-card">
+
+                            <div class="sm-top">
+                                <span>DYNAMIC LOAD</span>
+                                <i data-lucide="zap"></i>
+                            </div>
+
+                            <div class="sm-value">Simulation</div>
+
+                            <span class="sm-sub">Electrical Load Data</span>
+
+                            <div class="sm-footer">
+                                <small>CampusX Dataset</small>
+                                <span>Simulated</span>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- Temperature Chart -->
+                    <div class="chart-box-v2">
+
+                        <div class="chart-header-v2">
+
+                            <div>
+                                <h3>Temperature Trend (Last 24 Hours)</h3>
+                                <p>Hourly average from the simulated CampusX dataset</p>
+                            </div>
+
+                            <div class="min-max-avg-badges">
+                                <span>AI Sensor Data</span>
+                            </div>
+
+                        </div>
+
+                        <div class="chart-canvas-container">
+                            <canvas id="dashboardTrendChart"></canvas>
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- Right Panel -->
+                <div class="right-widgets-panel">
+
+
+                    <!-- Recent AI Alerts -->
+                    <div class="card widget-box">
+
+                        <div class="widget-header">
+
+                            <div class="title-with-icon">
+                                <i data-lucide="bell" class="red-text"></i>
+                                <h3>Recent AI Alerts</h3>
+                            </div>
+
+                            <a href="alerts.html" class="active-feed-link">
+                                View Alerts
+                            </a>
+
+                        </div>
+
+
+                        <div class="recent-alerts-list" id="recent-ai-alerts">
+                            <p>Loading AI alerts...</p>
+                        </div>
+
+
+                        <div class="widget-footer-line">
+                            <span>AI Anomaly Detection Results</span>
+
+                            <a href="alerts.html" class="view-all-btn">
+                                View All in Alerts Tab &gt;
+                            </a>
+                        </div>
+
+                    </div>
+
+
+                    <!-- Node Status -->
+                    <div class="card widget-box">
+
+                        <div class="widget-header">
+
+                            <div class="title-with-icon">
+                                <i data-lucide="cpu" class="blue-text"></i>
+                                <h3>Node Status</h3>
+                            </div>
+
+                            <span class="cluster-tag">CampusX Devices</span>
+
+                        </div>
+
+
+                        <div class="nodes-list">
+
+                            <div class="node-row-item">
+                                <div class="node-info">
+                                    <strong>Node 01</strong>
+                                    <small>Simulated Temperature Node</small>
+                                </div>
+
+                                <div class="node-status-right green-text">
+                                    <span>Dataset Available</span>
+                                    <small>Simulation</small>
+                                </div>
+                            </div>
+
+
+                            <div class="node-row-item">
+                                <div class="node-info">
+                                    <strong>Node 02</strong>
+                                    <small>Simulated Environmental Node</small>
+                                </div>
+
+                                <div class="node-status-right green-text">
+                                    <span>Dataset Available</span>
+                                    <small>Simulation</small>
+                                </div>
+                            </div>
+
+
+                            <div class="node-row-item">
+                                <div class="node-info">
+                                    <strong>Node 03</strong>
+                                    <small>Simulated Air Quality Node</small>
+                                </div>
+
+                                <div class="node-status-right green-text">
+                                    <span>Dataset Available</span>
+                                    <small>Simulation</small>
+                                </div>
+                            </div>
+
+
+                            <div class="node-row-item">
+                                <div class="node-info">
+                                    <strong>Node 04</strong>
+                                    <small>Simulated Power Node</small>
+                                </div>
+
+                                <div class="node-status-right blue-text">
+                                    <span>Dataset Available</span>
+                                    <small>Simulation</small>
+                                </div>
+                            </div>
+
+                        </div>
+
+
+                        <div class="node-footer-info">
+                            <span>
+                                <i data-lucide="radio" style="width:12px;height:12px;"></i>
+                                Data Source:
+                            </span>
+
+                            <strong>CampusX Synthetic Dataset</strong>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </main>
+
+    </div>
+
+
+    <!-- Scripts -->
+    <script src="script.js"></script>
+
+    <script>
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        }
+    </script>
+
+</body>
+
+</html>

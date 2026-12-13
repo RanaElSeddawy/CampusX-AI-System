@@ -1,0 +1,288 @@
+
+from flask import Flask, jsonify, send_from_directory
+from flask_cors import CORS
+import pandas as pd
+import os
+
+app = Flask(__name__)
+CORS(app)
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CSV_PATH = os.path.join(
+    BASE_DIR, "dataset", "campusx_ai_results.csv"
+)
+
+def load_data():
+    if not os.path.exists(CSV_PATH):
+        raise FileNotFoundError("AI results CSV was not found")
+
+    df = pd.read_csv(CSV_PATH)
+
+    if "timestamp" in df.columns:
+        df["timestamp"] = pd.to_datetime(
+            df["timestamp"], errors="coerce"
+        )
+
+    return df
+
+
+@app.route("/")
+def home():
+    return send_from_directory(BASE_DIR, "index.html")
+
+
+@app.route("/<path:filename>")
+def frontend_files(filename):
+    return send_from_directory(BASE_DIR, filename)
+
+
+@app.route("/api/dashboard")
+def dashboard():
+    try:
+        df = load_data()
+
+        total_devices = (
+            int(df["device_id"].nunique())
+            if "device_id" in df.columns else 0
+        )
+
+        detected = (
+            df["predicted_anomaly"].fillna(0).astype(int)
+            if "predicted_anomaly" in df.columns
+            else pd.Series(0, index=df.index)
+        )
+
+        active_alerts = int(detected.sum())
+
+        avg_temperature = None
+        if "temperature_c" in df.columns:
+            temp = pd.to_numeric(
+                df["temperature_c"], errors="coerce"
+            )
+            if temp.notna().any():
+                avg_temperature = round(float(temp.mean()), 2)
+
+        # Recent AI alerts
+        alerts = df.loc[detected == 1].copy()
+
+        if "timestamp" in alerts.columns:
+            alerts = alerts.sort_values(
+                "timestamp", ascending=False
+            )
+
+        recent_alerts = []
+
+        for _, row in alerts.head(5).iterrows():
+            recent_alerts.append({
+                "device_id": str(row.get("device_id", "Unknown")),
+                "timestamp": (
+                    row["timestamp"].isoformat()
+                    if pd.notna(row.get("timestamp"))
+                    else None
+                ),
+                "anomaly_score": (
+                    float(row["anomaly_score"])
+                    if pd.notna(row.get("anomaly_score"))
+                    else None
+                ),
+                "anomaly_type": str(
+                    row.get("anomaly_type", "AI detected anomaly")
+                )
+            })
+
+        # Temperature trend
+        trend = []
+
+        if (
+            "temperature_c" in df.columns
+            and "timestamp" in df.columns
+        ):
+            temp_df = df[
+                ["timestamp", "temperature_c"]
+            ].copy()
+
+            temp_df["temperature_c"] = pd.to_numeric(
+                temp_df["temperature_c"], errors="coerce"
+            )
+
+            temp_df = temp_df.dropna()
+
+            if not temp_df.empty:
+                hourly = (
+                    temp_df.set_index("timestamp")
+                    .sort_index()
+                    .resample("1h")["temperature_c"]
+                    .mean()
+                    .dropna()
+                    .tail(24)
+                )
+
+                trend = [
+                    {
+                        "time": timestamp.strftime("%H:%M"),
+                        "temperature": round(float(value), 2)
+                    }
+                    for timestamp, value in hourly.items()
+                ]
+
+        return jsonify({
+            "status": "success",
+            "data_source": "simulated CampusX dataset",
+            "total_devices": total_devices,
+            "active_alerts": active_alerts,
+            "avg_temperature": avg_temperature,
+            "recent_alerts": recent_alerts,
+            "temperature_trend": trend
+        })
+
+    except Exception as error:
+        return jsonify({
+            "status": "error",
+            "message": str(error)
+        }), 500
+
+
+@app.route("/api/alerts")
+def alerts():
+    try:
+        df = load_data()
+
+        if "predicted_anomaly" not in df.columns:
+            raise ValueError("predicted_anomaly column is missing")
+
+        detected = (
+            pd.to_numeric(df["predicted_anomaly"], errors="coerce")
+            .fillna(0)
+            .astype(int)
+        )
+
+        alerts_df = df.loc[detected == 1].copy()
+
+        if "timestamp" in alerts_df.columns:
+            alerts_df = alerts_df.sort_values(
+                "timestamp", ascending=False
+            )
+
+        total_alerts = len(alerts_df)
+
+        # Count all detected anomaly types
+
+        type_counts = (
+           alerts_df["anomaly_type"]
+           .fillna("Unknown")
+           .astype(str)
+           .value_counts()
+           .to_dict()
+     )
+
+        type_counts = {
+           str(name): int(count)
+           for name, count in type_counts.items()
+        }
+
+        # Return the latest 100 detected anomalies
+        latest_alerts = alerts_df.head(100)
+
+        def json_safe(value):
+             if pd.isna(value):
+                 return None
+             return value
+        
+        alerts_list = []
+
+        for _, row in latest_alerts.iterrows():
+            timestamp = row.get("timestamp")
+            score = pd.to_numeric(
+                row.get("anomaly_score"), errors="coerce"
+            )
+
+            anomaly_type = str(row.get("anomaly_type", "Unknown"))
+
+            alerts_list.append({
+                "device_id": str(row.get("device_id", "Unknown")),
+                "device_type": str(row.get("device_type", "Unknown")),
+                "lab_id": str(row.get("lab_id", "Unknown")),
+                "timestamp": (
+                    timestamp.isoformat()
+                    if pd.notna(timestamp) else None
+                ),
+                "anomaly_type": anomaly_type,
+                "alert_description": (
+                    "AI-detected anomaly without a predefined type"
+                    if anomaly_type == "Normal"
+                    else anomaly_type
+                ),
+                "anomaly_score": (
+                    float(score) if pd.notna(score) else None
+                ),
+               "temperature_c": json_safe(row.get("temperature_c")),
+               "humidity_pct": json_safe(row.get("humidity_pct")),
+               "power_kw": json_safe(row.get("power_kw")),
+               "airflow_mps": json_safe(row.get("airflow_mps"))
+            })
+
+        return jsonify({
+            "status": "success",
+            "data_source": "simulated CampusX dataset",
+            "total_alerts": total_alerts,
+            "returned_count": len(alerts_list),
+            "type_counts": type_counts,
+            "alerts": alerts_list
+        })
+
+    except Exception as error:
+        return jsonify({
+            "status": "error",
+            "message": str(error)
+        }), 500
+
+
+@app.route("/api/insider-threat")
+def insider_threat():
+    try:
+        insider_path = os.path.join(
+            BASE_DIR, "dataset", "insider_risk_results.csv"
+        )
+
+        if not os.path.exists(insider_path):
+            raise FileNotFoundError("Insider Threat results not found")
+
+        df = pd.read_csv(insider_path)
+
+        total = len(df)
+        normal = int((df["anomaly_status"] == "Normal").sum())
+        anomalies = int((df["anomaly_status"] == "Anomaly").sum())
+
+        employees = df.sort_values(
+            "priority_score", ascending=False
+        ).head(100)
+
+        records = employees[
+            [
+                "user_id",
+                "employee_name",
+                "anomaly_status",
+                "anomaly_score",
+                "priority_score",
+                "risk_level"
+            ]
+        ].fillna("").to_dict(orient="records")
+
+        return jsonify({
+            "status": "success",
+            "total_employees": total,
+            "normal_employees": normal,
+            "anomalies": anomalies,
+            "employees": records
+        })
+
+    except Exception as error:
+        return jsonify({
+            "status": "error",
+            "message": str(error)
+        }), 500
+
+
+if __name__ == "__main__":
+    app.run(debug=True, port=5000)
+
