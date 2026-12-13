@@ -1,23 +1,15 @@
-
 import pandas as pd
 import numpy as np
 from datetime import datetime, timedelta
 import os
 
-# ==========================================
 # 1. SETTINGS
-# ==========================================
-
 np.random.seed(42)
-
 DAYS = 30
 INTERVAL_MINUTES = 5
 START_DATE = datetime(2026, 1, 1)
 
-# ==========================================
 # 2. CAMPUSX DEVICES
-# ==========================================
-
 devices = [
     {
         "device_id": "Node_01",
@@ -46,49 +38,34 @@ devices = [
     }
 ]
 
-# ==========================================
 # 3. GENERATE SENSOR DATA
-# ==========================================
-
 records = []
-
 total_readings = DAYS * 24 * 60 // INTERVAL_MINUTES
-
 for device in devices:
-
     for i in range(total_readings):
-
         timestamp = START_DATE + timedelta(
             minutes=i * INTERVAL_MINUTES
         )
-
         hour = timestamp.hour
 
         # Daily temperature pattern
         daily_effect = 2 * np.sin(
             2 * np.pi * hour / 24
         )
-
         temperature = 24 + daily_effect + np.random.normal(0, 0.5)
         humidity = 48 + np.random.normal(0, 2)
         power = 3.2 + np.random.normal(0, 0.25)
         airflow = 2.4 + np.random.normal(0, 0.15)
         voc = 120 + np.random.normal(0, 10)
-
         fan_speed = 1420 + np.random.normal(0, 40)
         occupancy = np.random.randint(0, 31)
-
         signal = np.random.randint(85, 101)
         battery = max(0, 95 - (i / total_readings * 5)
                       + np.random.normal(0, 1))
-
         anomaly = 0
         anomaly_type = "Normal"
 
-        # ==================================
         # 4. DEVICE-SPECIFIC READINGS
-        # ==================================
-
         if device["device_id"] == "Node_01":
             humidity = np.nan
             power = np.nan
@@ -124,14 +101,9 @@ for device in devices:
             fan_speed = np.nan
             occupancy = np.nan
 
-        # ==================================
         # 5. SIMULATED ANOMALIES
-        # ==================================
-
         if np.random.random() < 0.025:
-
             anomaly = 1
-
             if device["device_id"] in ["Node_01", "Node_02"]:
                 temperature = 35 + np.random.normal(0, 1)
                 anomaly_type = "High Temperature"
@@ -166,21 +138,14 @@ for device in devices:
             "anomaly_type": anomaly_type
         })
 
-# ==========================================
 # 6. SAVE DATASET
-# ==========================================
-
 df = pd.DataFrame(records)
-
 os.makedirs("dataset", exist_ok=True)
-
 output_path = os.path.join(
     "dataset",
     "campusx_sensor_data.csv"
 )
-
 df.to_csv(output_path, index=False)
-
 print("CampusX Dataset Generated Successfully!")
 print("----------------------------------------")
 print("Total Records:", len(df))
