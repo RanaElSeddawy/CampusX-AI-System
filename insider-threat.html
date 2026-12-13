@@ -8,6 +8,8 @@
 
     <link rel="stylesheet" href="style.css">
 
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
     <style>
         body {
             background: #0b0f19;
@@ -40,14 +42,17 @@
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             gap: 20px;
-            margin-bottom: 30px;
+            margin-bottom: 25px;
         }
 
-        .card {
+        .card,
+        .chart-card,
+        .table-container {
             background: #161b22;
             border: 1px solid #263244;
             border-radius: 12px;
             padding: 22px;
+            min-width: 0;
         }
 
         .card p {
@@ -60,11 +65,71 @@
             margin: 0;
         }
 
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .chart-card h3 {
+            margin: 0 0 20px;
+            font-size: 17px;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 280px;
+        }
+
+        .heatmap {
+            display: grid;
+            grid-template-columns: repeat(9, minmax(45px, 1fr));
+            gap: 4px;
+            overflow-x: auto;
+        }
+
+        .heat-cell {
+            min-height: 48px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 5px;
+            font-size: 11px;
+            color: white;
+            text-align: center;
+            padding: 4px;
+        }
+
+        .heat-label {
+            background: #202b3b;
+            font-size: 10px;
+            overflow-wrap: anywhere;
+        }
+
+        .heat-legend {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-top: 18px;
+            color: #94a3b8;
+            font-size: 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+        }
+
         .table-container {
-            background: #161b22;
-            border: 1px solid #263244;
-            border-radius: 12px;
-            padding: 20px;
             overflow-x: auto;
         }
 
@@ -105,6 +170,19 @@
             margin: 15px 0;
         }
 
+        .section-note {
+            color: #94a3b8;
+            font-size: 12px;
+            margin-top: 12px;
+            line-height: 1.6;
+        }
+
+        @media (max-width: 850px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
         @media (max-width: 700px) {
             body {
                 padding: 15px;
@@ -122,13 +200,19 @@
     <div class="page-header">
         <div>
             <h1>Insider Threat Monitoring</h1>
-            <p style="color:#94a3b8;">Employee Behavioral Anomaly Detection</p>
+            <p style="color:#94a3b8;">
+                Employee Behavioral Anomaly Detection
+            </p>
         </div>
 
-        <a href="index.html" class="back-link">← Back to Dashboard</a>
+        <a href="index.html" class="back-link">
+            ← Back to Dashboard
+        </a>
     </div>
 
+    <!-- KPI CARDS -->
     <div class="cards">
+
         <div class="card">
             <p>Total Employees</p>
             <h2 id="totalEmployees">--</h2>
@@ -143,9 +227,63 @@
             <p>Needs Review</p>
             <h2 id="anomalies">--</h2>
         </div>
+
     </div>
 
+    <!-- CHARTS -->
+    <div class="charts-grid">
+
+        <div class="chart-card">
+            <h3>Anomaly Distribution</h3>
+            <div class="chart-wrapper">
+                <canvas id="distributionChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-card">
+            <h3>Top 10 Employees by Priority</h3>
+            <div class="chart-wrapper">
+                <canvas id="priorityChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-card">
+            <h3>Behavioral Comparison</h3>
+            <div class="chart-wrapper">
+                <canvas id="behaviorChart"></canvas>
+            </div>
+            <p class="section-note">
+                Shows anomaly-group median as a percentage of the
+                normal-group median. Features with a zero normal
+                baseline are shown separately below.
+            </p>
+            <p id="zeroBaselineNote" class="section-note"></p>
+        </div>
+
+        <div class="chart-card">
+            <h3>Behavioral Correlation Heatmap</h3>
+            <div id="correlationHeatmap" class="heatmap"></div>
+            <div class="heat-legend">
+                <div class="legend-item">
+                    <span class="legend-color" style="background:#2563eb"></span>
+                    Negative
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color" style="background:#334155"></span>
+                    Near zero
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color" style="background:#dc2626"></span>
+                    Positive
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- EMPLOYEE TABLE -->
     <div class="table-container">
+
         <h2>Employee Risk Analysis</h2>
 
         <p id="message">Loading employee data...</p>
@@ -164,19 +302,34 @@
 
             <tbody id="employeesTable"></tbody>
         </table>
+
     </div>
 
     <script>
+
+        let distributionChart = null;
+        let priorityChart = null;
+        let behaviorChart = null;
+
+        Chart.defaults.color = "#94a3b8";
+        Chart.defaults.borderColor = "#263244";
+
         async function loadInsiderData() {
+
             const message = document.getElementById("message");
 
             try {
+
                 const response = await fetch("/api/insider-threat");
                 const data = await response.json();
 
                 if (!response.ok || data.status !== "success") {
-                    throw new Error(data.message || "Failed to load data");
+                    throw new Error(
+                        data.message || "Failed to load data"
+                    );
                 }
+
+                // 1. UPDATE KPI CARDS
 
                 document.getElementById("totalEmployees").textContent =
                     data.total_employees;
@@ -187,46 +340,360 @@
                 document.getElementById("anomalies").textContent =
                     data.anomalies;
 
-                const table = document.getElementById("employeesTable");
-                table.innerHTML = "";
 
-                data.employees.forEach(employee => {
-                    const row = document.createElement("tr");
+                // 2. ANOMALY DISTRIBUTION
 
-                    const values = [
-                        employee.user_id,
-                        employee.employee_name,
-                        employee.anomaly_status,
-                        Number(employee.anomaly_score).toFixed(4),
-                        Number(employee.priority_score).toFixed(2),
-                        employee.risk_level
-                    ];
+                createDistributionChart(data.status_distribution);
 
-                    values.forEach((value, index) => {
-                        const cell = document.createElement("td");
-                        cell.textContent = value ?? "";
 
-                        if (index === 2) {
-                            cell.className =
-                                employee.anomaly_status === "Anomaly"
-                                    ? "anomaly"
-                                    : "normal";
-                        }
+                // 3. TOP 10 PRIORITY CHART
 
-                        row.appendChild(cell);
-                    });
+                createPriorityChart(data.top_risk_employees);
 
-                    table.appendChild(row);
-                });
 
-                message.textContent = "Employee data loaded successfully.";
+                // 4. BEHAVIORAL COMPARISON
+
+                createBehaviorChart(data.behavior_comparison);
+
+
+                // 5. CORRELATION HEATMAP
+
+                createHeatmap(data.correlation_matrix);
+
+
+                // 6. EMPLOYEE TABLE
+
+                createEmployeeTable(data.employees);
+
+                message.textContent =
+                    "Employee data loaded successfully.";
 
             } catch (error) {
+
                 message.textContent = "Error: " + error.message;
+
+                console.error(error);
             }
         }
 
+
+        // DISTRIBUTION DOUGHNUT
+
+        function createDistributionChart(distribution) {
+
+            const ctx = document.getElementById(
+                "distributionChart"
+            );
+
+            if (distributionChart) {
+                distributionChart.destroy();
+            }
+
+            distributionChart = new Chart(ctx, {
+                type: "doughnut",
+
+                data: {
+                    labels: ["Normal", "Anomaly"],
+
+                    datasets: [{
+                        data: [
+                            distribution.Normal || 0,
+                            distribution.Anomaly || 0
+                        ],
+
+                        backgroundColor: [
+                            "#22c55e",
+                            "#ef4444"
+                        ],
+
+                        borderWidth: 0
+                    }]
+                },
+
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+
+                    plugins: {
+                        legend: {
+                            position: "bottom"
+                        }
+                    },
+
+                    cutout: "70%"
+                }
+            });
+        }
+
+
+        // TOP 10 PRIORITY SCORES
+
+        function createPriorityChart(employees) {
+
+            const ctx = document.getElementById("priorityChart");
+
+            if (priorityChart) {
+                priorityChart.destroy();
+            }
+
+            priorityChart = new Chart(ctx, {
+                type: "bar",
+
+                data: {
+                    labels: employees.map(
+                        employee => employee.user_id
+                    ),
+
+                    datasets: [{
+                        label: "Priority Score",
+
+                        data: employees.map(
+                            employee => Number(employee.priority_score)
+                        ),
+
+                        backgroundColor: "#38bdf8",
+                        borderRadius: 5
+                    }]
+                },
+
+                options: {
+                    indexAxis: "y",
+                    responsive: true,
+                    maintainAspectRatio: false,
+
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            max: 100
+                        }
+                    },
+
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+        }
+
+
+        // BEHAVIORAL COMPARISON
+
+        function createBehaviorChart(features) {
+
+            const ctx = document.getElementById("behaviorChart");
+
+            if (behaviorChart) {
+                behaviorChart.destroy();
+            }
+
+            // Compare anomaly median to normal median.
+            // Normal baseline = 100%.
+
+            const comparable = features.filter(
+                item =>
+                    item.normal !== null &&
+                    item.anomaly !== null &&
+                    Number(item.normal) > 0
+            );
+
+            const zeroBaseline = features.filter(
+                item =>
+                    Number(item.normal) === 0 &&
+                    Number(item.anomaly) > 0
+            );
+
+            document.getElementById("zeroBaselineNote").textContent =
+                zeroBaseline.length
+                    ? "Activity with zero normal baseline: " +
+                    zeroBaseline.map(item =>
+                        item.feature + " (anomaly median: " +
+                        item.anomaly + ")"
+                    ).join(", ")
+                    : "No additional activity with a zero normal baseline.";
+
+            behaviorChart = new Chart(ctx, {
+                type: "bar",
+
+                data: {
+                    labels: comparable.map(
+                        item => item.feature
+                    ),
+
+                    datasets: [{
+                        label: "Anomaly median (% of Normal median)",
+
+                        data: comparable.map(
+                            item => (
+                                Number(item.anomaly) /
+                                Number(item.normal)
+                            ) * 100
+                        ),
+
+                        backgroundColor: "#a78bfa",
+                        borderRadius: 5
+                    }]
+                },
+
+                options: {
+                    indexAxis: "y",
+                    responsive: true,
+                    maintainAspectRatio: false,
+
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: "Percentage of Normal Median (%)"
+                            }
+                        }
+                    },
+
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+        }
+
+
+        // CORRELATION HEATMAP
+
+        function createHeatmap(matrix) {
+
+            const container = document.getElementById(
+                "correlationHeatmap"
+            );
+
+            container.innerHTML = "";
+
+            if (!matrix || matrix.length === 0) {
+                container.textContent = "No correlation data available.";
+                return;
+            }
+
+            const features = matrix.map(
+                item => item.feature
+            );
+
+            // Empty top-left cell
+            const corner = document.createElement("div");
+            corner.className = "heat-cell heat-label";
+            container.appendChild(corner);
+
+            // Column labels
+            features.forEach(feature => {
+
+                const label = document.createElement("div");
+
+                label.className = "heat-cell heat-label";
+                label.textContent = feature;
+
+                container.appendChild(label);
+            });
+
+            // Matrix values
+            matrix.forEach(row => {
+
+                const rowLabel = document.createElement("div");
+
+                rowLabel.className = "heat-cell heat-label";
+                rowLabel.textContent = row.feature;
+
+                container.appendChild(rowLabel);
+
+                features.forEach(feature => {
+
+                    const value = Number(row[feature]);
+
+                    const cell = document.createElement("div");
+
+                    cell.className = "heat-cell";
+
+                    cell.textContent =
+                        Number.isFinite(value)
+                            ? value.toFixed(2)
+                            : "N/A";
+
+                    if (Number.isFinite(value)) {
+
+                        // Negative = blue, near zero = gray,
+                        // positive = red.
+
+                        const intensity = Math.abs(value);
+
+                        if (value < 0) {
+                            cell.style.backgroundColor =
+                                `rgba(37, 99, 235, ${0.2 + intensity * 0.8})`;
+                        } else {
+                            cell.style.backgroundColor =
+                                `rgba(220, 38, 38, ${0.2 + intensity * 0.8})`;
+                        }
+
+                        cell.title =
+                            row.feature + " vs " + feature +
+                            ": " + value.toFixed(2);
+                    } else {
+                        cell.style.backgroundColor = "#334155";
+                    }
+
+                    container.appendChild(cell);
+                });
+            });
+        }
+
+
+        // EMPLOYEE TABLE
+
+        function createEmployeeTable(employees) {
+
+            const table = document.getElementById(
+                "employeesTable"
+            );
+
+            table.innerHTML = "";
+
+            employees.forEach(employee => {
+
+                const row = document.createElement("tr");
+
+                const values = [
+                    employee.user_id,
+                    employee.employee_name,
+                    employee.anomaly_status,
+                    Number(employee.anomaly_score).toFixed(4),
+                    Number(employee.priority_score).toFixed(2),
+                    employee.risk_level
+                ];
+
+                values.forEach((value, index) => {
+
+                    const cell = document.createElement("td");
+
+                    cell.textContent = value ?? "";
+
+                    if (index === 2) {
+
+                        cell.className =
+                            employee.anomaly_status === "Anomaly"
+                                ? "anomaly"
+                                : "normal";
+                    }
+
+                    row.appendChild(cell);
+                });
+
+                table.appendChild(row);
+            });
+        }
+
+
         loadInsiderData();
+
     </script>
 
 </body>

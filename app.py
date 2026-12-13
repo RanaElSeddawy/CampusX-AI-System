@@ -237,6 +237,7 @@ def alerts():
         }), 500
 
 
+
 @app.route("/api/insider-threat")
 def insider_threat():
     try:
@@ -249,10 +250,102 @@ def insider_threat():
 
         df = pd.read_csv(insider_path)
 
+        # 1. Basic statistics
         total = len(df)
-        normal = int((df["anomaly_status"] == "Normal").sum())
-        anomalies = int((df["anomaly_status"] == "Anomaly").sum())
 
+        normal = int(
+            (df["anomaly_status"] == "Normal").sum()
+        )
+
+        anomalies = int(
+            (df["anomaly_status"] == "Anomaly").sum()
+        )
+
+        # 2. Status distribution
+        status_distribution = {
+            str(key): int(value)
+            for key, value in
+            df["anomaly_status"].value_counts().items()
+        }
+
+        # 3. Behavioral features
+        behavior_features = [
+            "email_count",
+            "unique_recipients",
+            "avg_email_size",
+            "total_email_size",
+            "total_attachments",
+            "night_emails",
+            "weekend_emails",
+            "avg_recipients"
+        ]
+
+        numeric_features = df[behavior_features].apply(
+            pd.to_numeric, errors="coerce"
+        )
+
+        # 4. Compare median behavior: Normal vs Anomaly
+        normal_mask = df["anomaly_status"] == "Normal"
+        anomaly_mask = df["anomaly_status"] == "Anomaly"
+
+        normal_median = numeric_features.loc[
+            normal_mask
+        ].median()
+
+        anomaly_median = numeric_features.loc[
+            anomaly_mask
+        ].median()
+
+        def safe_number(value):
+            if pd.isna(value):
+                return None
+            return round(float(value), 2)
+
+        behavior_comparison = []
+
+        for feature in behavior_features:
+            behavior_comparison.append({
+                "feature": feature,
+                "normal": safe_number(normal_median[feature]),
+                "anomaly": safe_number(anomaly_median[feature])
+            })
+
+        # 5. Feature correlation matrix
+        correlation = numeric_features.corr()
+
+        correlation_matrix = []
+
+        for feature in behavior_features:
+            row = {"feature": feature}
+
+            for other_feature in behavior_features:
+                row[other_feature] = safe_number(
+                    correlation.loc[feature, other_feature]
+                )
+
+            correlation_matrix.append(row)
+
+        # 6. Top 10 employees by priority score
+        df["priority_score"] = pd.to_numeric(
+            df["priority_score"], errors="coerce"
+        )
+
+        top_employees = df.sort_values(
+            "priority_score", ascending=False
+        ).head(10)
+
+        top_risk_employees = top_employees[
+            [
+                "user_id",
+                "employee_name",
+                "anomaly_status",
+                "anomaly_score",
+                "priority_score",
+                "risk_level"
+            ]
+        ].fillna("").to_dict(orient="records")
+
+        # 7. Full employee table (top 100)
         employees = df.sort_values(
             "priority_score", ascending=False
         ).head(100)
@@ -273,6 +366,10 @@ def insider_threat():
             "total_employees": total,
             "normal_employees": normal,
             "anomalies": anomalies,
+            "status_distribution": status_distribution,
+            "behavior_comparison": behavior_comparison,
+            "correlation_matrix": correlation_matrix,
+            "top_risk_employees": top_risk_employees,
             "employees": records
         })
 
@@ -281,6 +378,7 @@ def insider_threat():
             "status": "error",
             "message": str(error)
         }), 500
+
 
 
 if __name__ == "__main__":
