@@ -116,6 +116,26 @@ joblib.dump(
     models,
     os.path.join(MODEL_DIR, "campusx_model.pkl")
 )
+print("\n================================")
+print("AI MODEL EVALUATION SUMMARY")
+print("================================")
+
+print("\nActual vs Predicted:")
+
+print(pd.crosstab(
+    final_results["anomaly"],
+    final_results["predicted_anomaly"],
+    rownames=["Actual"],
+    colnames=["Predicted"],
+    margins=True
+))
+
+print("\nAnomaly Type vs AI Prediction:")
+
+print(pd.crosstab(
+    final_results["anomaly_type"],
+    final_results["predicted_anomaly"]
+))
 
 # 6. FINAL SUMMARY
 print("\n================================")

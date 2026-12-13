@@ -142,14 +142,18 @@ def dashboard():
         }), 500
 
 
+
 @app.route("/api/alerts")
 def alerts():
     try:
         df = load_data()
 
-        if "predicted_anomaly" not in df.columns:
-            raise ValueError("predicted_anomaly column is missing")
+        required_columns = ["predicted_anomaly", "anomaly_type"]
+        for column in required_columns:
+            if column not in df.columns:
+                raise ValueError(f"{column} column is missing")
 
+        # 1. Select records detected as anomalies
         detected = (
             pd.to_numeric(df["predicted_anomaly"], errors="coerce")
             .fillna(0)
@@ -158,67 +162,89 @@ def alerts():
 
         alerts_df = df.loc[detected == 1].copy()
 
+        # 2. Sort by timestamp
         if "timestamp" in alerts_df.columns:
+            alerts_df["timestamp"] = pd.to_datetime(
+                alerts_df["timestamp"], errors="coerce"
+            )
             alerts_df = alerts_df.sort_values(
                 "timestamp", ascending=False
             )
 
         total_alerts = len(alerts_df)
 
-        # Count all detected anomaly types
+        # 3. Count anomaly types
+        anomaly_types = (
+            alerts_df["anomaly_type"]
+            .fillna("Unknown")
+            .astype(str)
+            .replace("", "Unknown")
+        )
 
-        type_counts = (
-           alerts_df["anomaly_type"]
-           .fillna("Unknown")
-           .astype(str)
-           .value_counts()
-           .to_dict()
-     )
+        anomaly_types = anomaly_types.replace(
+            "Normal", "Normal (label mismatch)"
+        )
 
         type_counts = {
-           str(name): int(count)
-           for name, count in type_counts.items()
+            str(name): int(count)
+            for name, count in anomaly_types.value_counts().items()
         }
 
-        # Return the latest 100 detected anomalies
+        # 4. Return latest 100 alerts
         latest_alerts = alerts_df.head(100)
 
         def json_safe(value):
-             if pd.isna(value):
-                 return None
-             return value
-        
+            if pd.isna(value):
+                return None
+
+            if hasattr(value, "item"):
+                value = value.item()
+
+            if isinstance(value, (int, float)):
+                return value
+
+            return str(value)
+
         alerts_list = []
 
         for _, row in latest_alerts.iterrows():
+
             timestamp = row.get("timestamp")
+            anomaly_type = str(row.get("anomaly_type", "Unknown"))
+
+            if anomaly_type == "Normal":
+                description = (
+                    "Model flagged this record as anomalous, "
+                    "but its recorded anomaly type is Normal."
+                )
+            else:
+                description = anomaly_type
+
             score = pd.to_numeric(
                 row.get("anomaly_score"), errors="coerce"
             )
-
-            anomaly_type = str(row.get("anomaly_type", "Unknown"))
 
             alerts_list.append({
                 "device_id": str(row.get("device_id", "Unknown")),
                 "device_type": str(row.get("device_type", "Unknown")),
                 "lab_id": str(row.get("lab_id", "Unknown")),
+
                 "timestamp": (
                     timestamp.isoformat()
                     if pd.notna(timestamp) else None
                 ),
+
                 "anomaly_type": anomaly_type,
-                "alert_description": (
-                    "AI-detected anomaly without a predefined type"
-                    if anomaly_type == "Normal"
-                    else anomaly_type
-                ),
+                "alert_description": description,
+
                 "anomaly_score": (
                     float(score) if pd.notna(score) else None
                 ),
-               "temperature_c": json_safe(row.get("temperature_c")),
-               "humidity_pct": json_safe(row.get("humidity_pct")),
-               "power_kw": json_safe(row.get("power_kw")),
-               "airflow_mps": json_safe(row.get("airflow_mps"))
+
+                "temperature_c": json_safe(row.get("temperature_c")),
+                "humidity_pct": json_safe(row.get("humidity_pct")),
+                "power_kw": json_safe(row.get("power_kw")),
+                "airflow_mps": json_safe(row.get("airflow_mps"))
             })
 
         return jsonify({
@@ -235,7 +261,6 @@ def alerts():
             "status": "error",
             "message": str(error)
         }), 500
-
 
 
 @app.route("/api/insider-threat")
